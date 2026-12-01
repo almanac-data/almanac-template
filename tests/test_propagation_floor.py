@@ -117,3 +117,14 @@ def test_update_bot_prs_touches_only_armed_prs_with_the_app_token():
     run = next(s for s in steps if "update-branch" in s.get("run", ""))
     assert "auto_merge != null" in run["run"]
     assert run["env"]["GH_TOKEN"] == "${{ steps.app-token.outputs.token }}"
+
+
+def test_stall_fallback_merges_only_pinned_clean_green_prs():
+    # The fallback must not become a way around CI: it merges only a PR GitHub
+    # reports clean, with every check finished green, pinned to the inspected head.
+    wf = yaml.safe_load(UPDATER.read_text())
+    run = next(s for s in wf["jobs"]["update"]["steps"] if "update-branch" in s.get("run", ""))["run"]
+    merge = run[run.index("/merge"):]
+    assert 'sha="$sha"' in merge.split("then")[0]
+    assert '"$state" != "clean"' in run and '!= "green"' in run
+    assert "STALL_MINUTES" in run
